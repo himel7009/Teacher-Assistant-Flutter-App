@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/student_provider.dart';
+import '../../utils/save_feedback.dart';
 import '../../widgets/add_student_sheet.dart';
 import '../../widgets/edit_student_sheet.dart';
 
@@ -61,7 +62,7 @@ class StudentScreen extends StatelessWidget {
                           backgroundColor: const Color(0xFFD9E2F2),
                           radius: 24,
                           child: Text(
-                            student.name.substring(0, 2).toUpperCase(),
+                            student.initials,
                             style: const TextStyle(
                               color: Color(0xFF0F2851),
                               fontWeight: FontWeight.bold,
@@ -157,7 +158,10 @@ class StudentScreen extends StatelessWidget {
                                         ),
                                         TextButton(
                                           onPressed: () {
-                                            provider.deleteStudent(student.id);
+                                            reportFailure(
+                                              context,
+                                              provider.deleteStudent(student),
+                                            );
                                             Navigator.pop(dialogContext);
                                           },
                                           child: const Text(

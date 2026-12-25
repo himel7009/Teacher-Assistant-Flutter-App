@@ -1,58 +1,26 @@
-import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/student_model.dart';
+import 'live_collection.dart';
 
-class StudentProvider extends ChangeNotifier {
-  List<Student> _students = [];
-  final FirebaseFirestore _db = FirebaseFirestore.instance;
+class StudentProvider extends LiveCollection<Student> {
+  StudentProvider() : super('students');
 
-  List<Student> get students => _students;
+  List<Student> get students => items;
 
-  StudentProvider() {
-    _listenToStudents();
-  }
+  @override
+  Student fromMap(Map<String, dynamic> data, String id) =>
+      Student.fromMap(data, id);
 
   List<Student> getStudentsByCourse(String courseId) =>
-      _students.where((s) => s.enrolledCourseIds.contains(courseId)).toList();
+      students.where((s) => s.enrolledCourseIds.contains(courseId)).toList();
 
-  void _listenToStudents() {
-    _db.collection('students').snapshots().listen((snapshot) {
-      _students = snapshot.docs
-          .map((doc) => Student.fromMap(doc.data(), doc.id))
-          .toList();
-      notifyListeners();
-    });
-  }
+  Future<void> addStudent(Student student) => collection.add(student.toMap());
 
-  Future<void> addStudent(Student student) async {
-    await _db.collection('students').add(student.toMap());
-  }
+  // Both use the document's own id. Two records can carry the same
+  // university ID, and then a lookup by that ID could change the wrong one.
 
-  Future<void> updateStudent(
-    String originalUniversityId,
-    Student updatedStudent,
-  ) async {
-    // 1. Find the exact document in Firebase that matches this University ID
-    var snapshot = await _db
-        .collection('students')
-        .where('universityId', isEqualTo: originalUniversityId)
-        .get();
-    if (snapshot.docs.isNotEmpty) {
-      // 2. Update it using the hidden docId
-      await _db
-          .collection('students')
-          .doc(snapshot.docs.first.id)
-          .update(updatedStudent.toMap());
-    }
-  }
+  Future<void> updateStudent(Student student) =>
+      collection.doc(student.docId).update(student.toMap());
 
-  Future<void> deleteStudent(String universityId) async {
-    var snapshot = await _db
-        .collection('students')
-        .where('universityId', isEqualTo: universityId)
-        .get();
-    if (snapshot.docs.isNotEmpty) {
-      await _db.collection('students').doc(snapshot.docs.first.id).delete();
-    }
-  }
+  Future<void> deleteStudent(Student student) =>
+      collection.doc(student.docId).delete();
 }

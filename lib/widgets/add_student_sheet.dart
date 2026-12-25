@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../models/student_model.dart';
 import '../providers/student_provider.dart';
 import '../providers/course_provider.dart';
+import '../utils/save_feedback.dart';
 
 class AddStudentSheet extends StatefulWidget {
   const AddStudentSheet({super.key});
@@ -16,6 +17,14 @@ class _AddStudentSheetState extends State<AddStudentSheet> {
   final _idController = TextEditingController();
   final _emailController = TextEditingController();
   final List<String> _selectedCourseIds = [];
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _idController.dispose();
+    _emailController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -55,7 +64,7 @@ class _AddStudentSheetState extends State<AddStudentSheet> {
               const SizedBox(height: 8),
               TextFormField(
                 controller: _nameController,
-                validator: (value) => value == null || value.isEmpty
+                validator: (value) => value == null || value.trim().isEmpty
                     ? 'Student name required'
                     : null,
                 decoration: const InputDecoration(
@@ -77,9 +86,14 @@ class _AddStudentSheetState extends State<AddStudentSheet> {
               const SizedBox(height: 8),
               TextFormField(
                 controller: _idController,
-                validator: (value) => value == null || value.isEmpty
-                    ? 'Student ID required'
-                    : null,
+                validator: (value) {
+                  final id = value?.trim() ?? '';
+                  if (id.isEmpty) return 'Student ID required';
+                  final taken = context.read<StudentProvider>().students.any(
+                    (s) => s.id == id,
+                  );
+                  return taken ? 'Another student already has this ID' : null;
+                },
                 decoration: const InputDecoration(
                   filled: true,
                   fillColor: Color(0xFFF3F4F6),
@@ -174,12 +188,15 @@ class _AddStudentSheetState extends State<AddStudentSheet> {
                   onPressed: () {
                     if (_formKey.currentState!.validate()) {
                       final newStudent = Student(
-                        id: _idController.text,
-                        name: _nameController.text,
-                        email: _emailController.text,
+                        id: _idController.text.trim(),
+                        name: _nameController.text.trim(),
+                        email: _emailController.text.trim(),
                         enrolledCourseIds: List.from(_selectedCourseIds),
                       );
-                      context.read<StudentProvider>().addStudent(newStudent);
+                      reportFailure(
+                        context,
+                        context.read<StudentProvider>().addStudent(newStudent),
+                      );
                       Navigator.pop(context);
                     }
                   },

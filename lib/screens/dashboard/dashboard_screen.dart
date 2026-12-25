@@ -7,6 +7,8 @@ import '../../providers/student_provider.dart';
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
 
+  static String countOf(int n, String thing) => '$n $thing${n == 1 ? '' : 's'}';
+
   @override
   Widget build(BuildContext context) {
     final courseProvider = context.watch<CourseProvider>();
@@ -43,7 +45,7 @@ class DashboardScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Dr. Aris\nThorne',
+              'Your\nClasses',
               style: TextStyle(
                 fontSize: 48,
                 fontWeight: FontWeight.w900,
@@ -52,9 +54,10 @@ class DashboardScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Senior Faculty\nDept. of Computer Science',
-              style: TextStyle(fontSize: 16, color: Color(0xFF4A5A7B)),
+            Text(
+              '${countOf(courseProvider.courses.length, 'course')}, '
+              '${countOf(studentProvider.students.length, 'student')}',
+              style: const TextStyle(fontSize: 16, color: Color(0xFF4A5A7B)),
             ),
             const SizedBox(height: 32),
             Expanded(
@@ -77,24 +80,15 @@ class DashboardScreen extends StatelessWidget {
                             .toList();
                         final classesHeld = courseRecords.length;
 
-                        // --- Logic: Calculate Attendance Percentage ---
-                        final totalEnrolled = studentProvider
-                            .getStudentsByCourse(course.id)
-                            .length;
-                        double attendancePercentage = 0.0;
-
-                        if (classesHeld > 0 && totalEnrolled > 0) {
-                          double totalDailyPercentages = 0.0;
-                          for (var record in courseRecords) {
-                            int presentCount = record.studentAttendance.values
-                                .where((v) => v == true)
-                                .length;
-                            totalDailyPercentages +=
-                                (presentCount / totalEnrolled);
-                          }
-                          attendancePercentage =
-                              (totalDailyPercentages / classesHeld) * 100;
-                        }
+                        // Of everyone marked, over every class held
+                        final present = courseRecords.fold(
+                          0,
+                          (sum, r) => sum + r.presentCount,
+                        );
+                        final marked = courseRecords.fold(
+                          0,
+                          (sum, r) => sum + r.markedCount,
+                        );
 
                         return Card(
                           color: const Color(0xFFF3F4F6),
@@ -118,7 +112,7 @@ class DashboardScreen extends StatelessWidget {
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: Text(
-                                    'CSE ${course.id.length > 3 ? course.id.substring(0, 3) : course.id}', // Mocking course code format
+                                    course.days.join(', '),
                                     style: const TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
@@ -173,9 +167,9 @@ class DashboardScreen extends StatelessWidget {
                                       ),
                                     ),
                                     Text(
-                                      classesHeld == 0 || totalEnrolled == 0
+                                      marked == 0
                                           ? 'N/A'
-                                          : '${attendancePercentage.toStringAsFixed(0)}%',
+                                          : '${(present / marked * 100).round()}%',
                                       style: const TextStyle(
                                         fontSize: 24,
                                         fontWeight: FontWeight.w900,

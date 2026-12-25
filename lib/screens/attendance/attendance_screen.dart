@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../models/attendance_model.dart';
+import '../../models/student_model.dart';
 import '../../providers/course_provider.dart';
 import '../../providers/student_provider.dart';
 import '../../providers/attendance_provider.dart';
@@ -18,6 +20,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   String _selectedDate =
       "${DateTime.now().month}/${DateTime.now().day}/${DateTime.now().year}";
   Map<String, bool> _tempAttendance = {};
+  bool _saving = false;
 
   void _loadExistingRecord() {
     if (_selectedCourseId == null) return;
@@ -64,13 +67,61 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     }
   }
 
+  Future<void> _save(String courseId, List<Student> students) async {
+    final messenger = ScaffoldMessenger.of(context);
+    void tell(String message, Color color) => messenger.showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: color),
+    );
+
+    if (!students.every((s) => _tempAttendance.containsKey(s.id))) {
+      tell('Please mark all students before saving.', Colors.redAccent);
+      return;
+    }
+
+    setState(() => _saving = true);
+    try {
+      // Marks of students who have since left the course are kept
+      await context
+          .read<AttendanceProvider>()
+          .saveAttendance(
+            AttendanceRecord(
+              date: _selectedDate,
+              courseId: courseId,
+              studentAttendance: Map.of(_tempAttendance),
+            ),
+          )
+          .timeout(const Duration(seconds: 8));
+      tell('Attendance saved.', Colors.green);
+    } on TimeoutException {
+      // Firestore keeps the change on the phone and sends it later
+      tell(
+        'You seem to be offline. Attendance will be sent when you reconnect.',
+        Colors.orange,
+      );
+    } catch (_) {
+      tell(
+        'Attendance could not be saved. Please try again.',
+        Colors.redAccent,
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final courseProvider = context.watch<CourseProvider>();
     final studentProvider = context.watch<StudentProvider>();
-    final students = _selectedCourseId != null
-        ? studentProvider.getStudentsByCourse(_selectedCourseId!)
-        : [];
+    // The chosen course may have been deleted since
+    final course = courseProvider.courses
+        .where((c) => c.id == _selectedCourseId)
+        .firstOrNull;
+    final students = course == null
+        ? <Student>[]
+        : studentProvider.getStudentsByCourse(course.id);
+    final markedCount = students
+        .where((s) => _tempAttendance.containsKey(s.id))
+        .length;
 
     return Scaffold(
       appBar: AppBar(
@@ -100,7 +151,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                       'Select Course',
                       style: TextStyle(color: Color(0xFF4A5568)),
                     ),
-                    value: _selectedCourseId,
+                    value: course?.id,
                     items: courseProvider.courses.map((c) {
                       return DropdownMenuItem(
                         value: c.id,
@@ -130,7 +181,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           ),
         ),
       ),
-      body: _selectedCourseId == null
+      body: course == null
           ? const Center(
               child: Text(
                 'Please select a course above.',
@@ -159,15 +210,12 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                       ),
                       TextButton.icon(
                         onPressed: () {
-                          final courseName = courseProvider.courses
-                              .firstWhere((c) => c.id == _selectedCourseId)
-                              .name;
                           Navigator.push(
                             context,
                             MaterialPageRoute(
                               builder: (context) => AttendanceHistoryScreen(
-                                courseId: _selectedCourseId!,
-                                courseName: courseName,
+                                courseId: course.id,
+                                courseName: course.name,
                               ),
                             ),
                           );
@@ -259,9 +307,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                                           0xFFD9E2F2,
                                         ),
                                         child: Text(
-                                          student.name
-                                              .substring(0, 2)
-                                              .toUpperCase(),
+                                          student.initials,
                                           style: const TextStyle(
                                             color: Color(0xFF0F2851),
                                             fontWeight: FontWeight.bold,
@@ -384,7 +430,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
                           Text(
-                            '${_tempAttendance.keys.length}/${students.length} Students Marked',
+                            '$markedCount/${students.length} Students Marked',
                             style: const TextStyle(color: Color(0xFF4A5A7B)),
                           ),
                         ],
@@ -401,33 +447,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                             borderRadius: BorderRadius.circular(4),
                           ),
                         ),
-                        onPressed: () {
-                          if (_tempAttendance.length != students.length) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Please mark all students before saving.',
-                                ),
-                                backgroundColor: Colors.redAccent,
-                              ),
-                            );
-                            return;
-                          }
-                          final newRecord = AttendanceRecord(
-                            date: _selectedDate,
-                            courseId: _selectedCourseId!,
-                            studentAttendance: Map.from(_tempAttendance),
-                          );
-                          context.read<AttendanceProvider>().saveAttendance(
-                            newRecord,
-                          );
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Attendance Saved Successfully!'),
-                              backgroundColor: Colors.green,
-                            ),
-                          );
-                        },
+                        onPressed: _saving
+                            ? null
+                            : () => _save(course.id, students),
                         child: const Text(
                           'Save Attendance',
                           style: TextStyle(
