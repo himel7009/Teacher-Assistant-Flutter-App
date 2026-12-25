@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/routine_provider.dart';
 import '../../providers/course_provider.dart';
+import '../../utils/class_time.dart';
+import '../../utils/save_feedback.dart';
 import '../../widgets/add_event_sheet.dart';
 
 class TimelineItem {
@@ -32,23 +34,9 @@ class RoutineScreen extends StatefulWidget {
 class _RoutineScreenState extends State<RoutineScreen> {
   DateTime _selectedDate = DateTime.now();
 
-  String _getWeekdayStr(int weekday) {
-    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    return days[weekday - 1];
-  }
-
-  int _timeToMinutes(String timeString) {
-    try {
-      final parts = timeString.split(' ');
-      final timeParts = parts[0].split(':');
-      int hours = int.parse(timeParts[0]);
-      int minutes = int.parse(timeParts[1]);
-      if (parts[1] == 'PM' && hours != 12) hours += 12;
-      if (parts[1] == 'AM' && hours == 12) hours = 0;
-      return hours * 60 + minutes;
-    } catch (e) {
-      return 0;
-    }
+  int _timeToMinutes(String text) {
+    final time = parseTime(text);
+    return time == null ? 0 : minutesOfDay(time);
   }
 
   Future<void> _pickDate() async {
@@ -65,7 +53,7 @@ class _RoutineScreenState extends State<RoutineScreen> {
   Widget build(BuildContext context) {
     final courseProvider = context.watch<CourseProvider>();
     final routineProvider = context.watch<RoutineProvider>();
-    final weekdayStr = _getWeekdayStr(_selectedDate.weekday);
+    final weekdayStr = weekDays[_selectedDate.weekday - 1];
     final dateStr =
         "${_selectedDate.month}/${_selectedDate.day}/${_selectedDate.year}";
 
@@ -205,8 +193,10 @@ class _RoutineScreenState extends State<RoutineScreen> {
                                   color: Colors.redAccent,
                                   size: 20,
                                 ),
-                                onPressed: () =>
-                                    routineProvider.deleteRoutine(item.id),
+                                onPressed: () => reportFailure(
+                                  context,
+                                  routineProvider.deleteRoutine(item.id),
+                                ),
                               ),
                           ],
                         ),

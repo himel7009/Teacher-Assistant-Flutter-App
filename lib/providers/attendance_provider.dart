@@ -1,53 +1,30 @@
-import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/attendance_model.dart';
+import 'live_collection.dart';
 
-class AttendanceProvider extends ChangeNotifier {
-  List<AttendanceRecord> _records = [];
-  final FirebaseFirestore _db = FirebaseFirestore.instance;
+class AttendanceProvider extends LiveCollection<AttendanceRecord> {
+  AttendanceProvider() : super('attendance');
 
-  List<AttendanceRecord> get records => _records;
+  List<AttendanceRecord> get records => items;
 
-  AttendanceProvider() {
-    _listenToAttendance();
-  }
+  @override
+  AttendanceRecord fromMap(Map<String, dynamic> data, String id) =>
+      AttendanceRecord.fromMap(data, id);
 
-  void _listenToAttendance() {
-    _db.collection('attendance').snapshots().listen((snapshot) {
-      _records = snapshot.docs
-          .map((doc) => AttendanceRecord.fromMap(doc.data(), doc.id))
-          .toList();
-      notifyListeners();
-    });
-  }
-
+  /// Saves a day's attendance, replacing what was saved for it before.
   Future<void> saveAttendance(AttendanceRecord record) async {
-    // Check if attendance was already taken for this specific course on this specific date
-    var snapshot = await _db
-        .collection('attendance')
+    final saved = await collection
         .where('date', isEqualTo: record.date)
         .where('courseId', isEqualTo: record.courseId)
         .get();
 
-    if (snapshot.docs.isNotEmpty) {
-      // Overwrite the existing record
-      await _db
-          .collection('attendance')
-          .doc(snapshot.docs.first.id)
-          .update(record.toMap());
+    if (saved.docs.isNotEmpty) {
+      await saved.docs.first.reference.update(record.toMap());
     } else {
-      // Create a brand new record
-      await _db.collection('attendance').add(record.toMap());
+      await collection.add(record.toMap());
     }
   }
 
-  AttendanceRecord? getRecord(String date, String courseId) {
-    try {
-      return _records.firstWhere(
-        (r) => r.date == date && r.courseId == courseId,
-      );
-    } catch (e) {
-      return null;
-    }
-  }
+  AttendanceRecord? getRecord(String date, String courseId) => records
+      .where((r) => r.date == date && r.courseId == courseId)
+      .firstOrNull;
 }

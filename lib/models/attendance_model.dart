@@ -11,6 +11,12 @@ class AttendanceRecord {
     required this.studentAttendance,
   });
 
+  int get presentCount => studentAttendance.values.where((v) => v).length;
+
+  /// Everyone marked that day. Students enrolled later are not counted, and
+  /// students who have since left still are.
+  int get markedCount => studentAttendance.length;
+
   factory AttendanceRecord.fromMap(
     Map<String, dynamic> map,
     String documentId,

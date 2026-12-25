@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/course_model.dart';
 import '../providers/course_provider.dart';
+import '../utils/class_time.dart';
+import '../utils/save_feedback.dart';
+import 'form_error.dart';
 
 class AddCourseSheet extends StatefulWidget {
   const AddCourseSheet({super.key});
@@ -15,16 +18,8 @@ class _AddCourseSheetState extends State<AddCourseSheet> {
   final _roomController = TextEditingController();
   TimeOfDay? _startTime;
   TimeOfDay? _endTime;
-  final List<String> _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  String? _error;
   final List<String> _selectedDays = [];
-
-  String _formatTime(TimeOfDay? time) {
-    if (time == null) return 'Tap to select';
-    final hour = time.hourOfPeriod == 0 ? 12 : time.hourOfPeriod;
-    final minute = time.minute.toString().padLeft(2, '0');
-    final period = time.period == DayPeriod.am ? 'AM' : 'PM';
-    return '${hour.toString().padLeft(2, '0')}:$minute $period';
-  }
 
   Future<void> _pickTime(bool isStart) async {
     final picked = await showTimePicker(
@@ -36,6 +31,13 @@ class _AddCourseSheetState extends State<AddCourseSheet> {
         isStart ? _startTime = picked : _endTime = picked;
       });
     }
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _roomController.dispose();
+    super.dispose();
   }
 
   @override
@@ -75,7 +77,7 @@ class _AddCourseSheetState extends State<AddCourseSheet> {
               const SizedBox(height: 8),
               TextFormField(
                 controller: _nameController,
-                validator: (value) => value == null || value.isEmpty
+                validator: (value) => value == null || value.trim().isEmpty
                     ? 'Course name cannot be empty'
                     : null,
                 decoration: const InputDecoration(
@@ -98,7 +100,7 @@ class _AddCourseSheetState extends State<AddCourseSheet> {
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
-                children: _days.map((day) {
+                children: weekDays.map((day) {
                   final isSelected = _selectedDays.contains(day);
                   return FilterChip(
                     label: Text(day),
@@ -155,7 +157,9 @@ class _AddCourseSheetState extends State<AddCourseSheet> {
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
-                              _formatTime(_startTime),
+                              _startTime == null
+                                  ? 'Tap to select'
+                                  : formatTime(_startTime!),
                               style: const TextStyle(color: Color(0xFF4A5A7B)),
                             ),
                           ),
@@ -190,7 +194,9 @@ class _AddCourseSheetState extends State<AddCourseSheet> {
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
-                              _formatTime(_endTime),
+                              _endTime == null
+                                  ? 'Tap to select'
+                                  : formatTime(_endTime!),
                               style: const TextStyle(color: Color(0xFF4A5A7B)),
                             ),
                           ),
@@ -213,7 +219,7 @@ class _AddCourseSheetState extends State<AddCourseSheet> {
               const SizedBox(height: 8),
               TextFormField(
                 controller: _roomController,
-                validator: (value) => value == null || value.isEmpty
+                validator: (value) => value == null || value.trim().isEmpty
                     ? 'Room assignment is required'
                     : null,
                 decoration: const InputDecoration(
@@ -223,6 +229,7 @@ class _AddCourseSheetState extends State<AddCourseSheet> {
                 ),
               ),
               const SizedBox(height: 40),
+              FormError(_error),
               SizedBox(
                 width: double.infinity,
                 height: 55,
@@ -234,29 +241,24 @@ class _AddCourseSheetState extends State<AddCourseSheet> {
                     ),
                   ),
                   onPressed: () {
-                    if (_formKey.currentState!.validate() &&
-                        _startTime != null &&
-                        _endTime != null &&
-                        _selectedDays.isNotEmpty) {
+                    final error = _selectedDays.isEmpty
+                        ? 'Choose at least one day.'
+                        : timeRangeError(_startTime, _endTime);
+                    setState(() => _error = error);
+                    if (_formKey.currentState!.validate() && error == null) {
                       final newCourse = Course(
                         id: DateTime.now().toString(),
-                        name: _nameController.text,
-                        days: List.from(_selectedDays),
-                        startTime: _formatTime(_startTime),
-                        endTime: _formatTime(_endTime),
-                        room: _roomController.text,
+                        name: _nameController.text.trim(),
+                        days: weekDays.where(_selectedDays.contains).toList(),
+                        startTime: formatTime(_startTime!),
+                        endTime: formatTime(_endTime!),
+                        room: _roomController.text.trim(),
                       );
-                      context.read<CourseProvider>().addCourse(newCourse);
+                      reportFailure(
+                        context,
+                        context.read<CourseProvider>().addCourse(newCourse),
+                      );
                       Navigator.pop(context);
-                    } else {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Please ensure days and times are selected.',
-                          ),
-                          backgroundColor: Colors.redAccent,
-                        ),
-                      );
                     }
                   },
                   child: const Text(

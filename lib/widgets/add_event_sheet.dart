@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/routine_model.dart';
 import '../providers/routine_provider.dart';
+import '../utils/class_time.dart';
+import '../utils/save_feedback.dart';
+import 'form_error.dart';
 
 class AddEventSheet extends StatefulWidget {
   final String preselectedDate;
@@ -18,20 +21,13 @@ class _AddEventSheetState extends State<AddEventSheet> {
   late String _selectedDate;
   TimeOfDay? _startTime;
   TimeOfDay? _endTime;
+  String? _error;
   final List<String> _types = ['Meeting', 'Task', 'Personal'];
 
   @override
   void initState() {
     super.initState();
     _selectedDate = widget.preselectedDate;
-  }
-
-  String _formatTime(TimeOfDay? time) {
-    if (time == null) return 'Tap to pick';
-    final hour = time.hourOfPeriod == 0 ? 12 : time.hourOfPeriod;
-    final minute = time.minute.toString().padLeft(2, '0');
-    final period = time.period == DayPeriod.am ? 'AM' : 'PM';
-    return '${hour.toString().padLeft(2, '0')}:$minute $period';
   }
 
   Future<void> _pickTime(bool isStart) async {
@@ -58,6 +54,13 @@ class _AddEventSheetState extends State<AddEventSheet> {
         () => _selectedDate = "${picked.month}/${picked.day}/${picked.year}",
       );
     }
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _roomController.dispose();
+    super.dispose();
   }
 
   @override
@@ -97,8 +100,9 @@ class _AddEventSheetState extends State<AddEventSheet> {
               const SizedBox(height: 8),
               TextFormField(
                 controller: _titleController,
-                validator: (value) =>
-                    value == null || value.isEmpty ? 'Title is required' : null,
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Title is required'
+                    : null,
                 decoration: const InputDecoration(
                   hintText: 'e.g. Dean Meeting',
                   filled: true,
@@ -210,7 +214,9 @@ class _AddEventSheetState extends State<AddEventSheet> {
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
-                              _formatTime(_startTime),
+                              _startTime == null
+                                  ? 'Tap to pick'
+                                  : formatTime(_startTime!),
                               style: const TextStyle(color: Color(0xFF0F2851)),
                             ),
                           ),
@@ -245,7 +251,9 @@ class _AddEventSheetState extends State<AddEventSheet> {
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
-                              _formatTime(_endTime),
+                              _endTime == null
+                                  ? 'Tap to pick'
+                                  : formatTime(_endTime!),
                               style: const TextStyle(color: Color(0xFF0F2851)),
                             ),
                           ),
@@ -268,7 +276,7 @@ class _AddEventSheetState extends State<AddEventSheet> {
               const SizedBox(height: 8),
               TextFormField(
                 controller: _roomController,
-                validator: (value) => value == null || value.isEmpty
+                validator: (value) => value == null || value.trim().isEmpty
                     ? 'Location is required'
                     : null,
                 decoration: const InputDecoration(
@@ -280,6 +288,7 @@ class _AddEventSheetState extends State<AddEventSheet> {
                 ),
               ),
               const SizedBox(height: 40),
+              FormError(_error),
               SizedBox(
                 width: double.infinity,
                 height: 55,
@@ -291,27 +300,23 @@ class _AddEventSheetState extends State<AddEventSheet> {
                     ),
                   ),
                   onPressed: () {
-                    if (_formKey.currentState!.validate() &&
-                        _startTime != null &&
-                        _endTime != null) {
+                    final error = timeRangeError(_startTime, _endTime);
+                    setState(() => _error = error);
+                    if (_formKey.currentState!.validate() && error == null) {
                       final newEvent = Routine(
                         id: DateTime.now().toString(),
-                        title: _titleController.text,
+                        title: _titleController.text.trim(),
                         type: _selectedType,
                         date: _selectedDate,
-                        startTime: _formatTime(_startTime),
-                        endTime: _formatTime(_endTime),
-                        room: _roomController.text,
+                        startTime: formatTime(_startTime!),
+                        endTime: formatTime(_endTime!),
+                        room: _roomController.text.trim(),
                       );
-                      context.read<RoutineProvider>().addRoutine(newEvent);
+                      reportFailure(
+                        context,
+                        context.read<RoutineProvider>().addRoutine(newEvent),
+                      );
                       Navigator.pop(context);
-                    } else {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Please select a start and end time.'),
-                          backgroundColor: Colors.redAccent,
-                        ),
-                      );
                     }
                   },
                   child: const Text(

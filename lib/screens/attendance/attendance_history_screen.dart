@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/attendance_provider.dart';
-import '../../providers/student_provider.dart';
 
 class AttendanceHistoryScreen extends StatelessWidget {
   final String courseId;
@@ -16,12 +15,10 @@ class AttendanceHistoryScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final attendanceProvider = context.watch<AttendanceProvider>();
-    final studentProvider = context.read<StudentProvider>();
 
     final courseRecords = attendanceProvider.records
         .where((r) => r.courseId == courseId)
         .toList();
-    final totalEnrolled = studentProvider.getStudentsByCourse(courseId).length;
 
     return Scaffold(
       appBar: AppBar(
@@ -71,9 +68,7 @@ class AttendanceHistoryScreen extends StatelessWidget {
                   itemCount: courseRecords.length,
                   itemBuilder: (context, index) {
                     final record = courseRecords[index];
-                    final presentCount = record.studentAttendance.values
-                        .where((v) => v == true)
-                        .length;
+                    final presentCount = record.presentCount;
 
                     return Card(
                       color: const Color(0xFFF3F4F6),
@@ -105,7 +100,7 @@ class AttendanceHistoryScreen extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
-                                '$presentCount/$totalEnrolled',
+                                '$presentCount/${record.markedCount}',
                                 style: const TextStyle(
                                   color: Color(0xFF4A5A7B),
                                   fontWeight: FontWeight.bold,

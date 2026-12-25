@@ -1,46 +1,21 @@
-import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/course_model.dart';
+import 'live_collection.dart';
 
-class CourseProvider extends ChangeNotifier {
-  List<Course> _courses = [];
-  final FirebaseFirestore _db = FirebaseFirestore.instance;
+class CourseProvider extends LiveCollection<Course> {
+  CourseProvider() : super('courses');
 
-  List<Course> get courses => _courses;
+  List<Course> get courses => items;
 
-  // When the provider starts, immediately begin listening to the cloud
-  CourseProvider() {
-    _listenToCourses();
-  }
+  @override
+  Course fromMap(Map<String, dynamic> data, String id) =>
+      Course.fromMap(data, id);
 
-  // The Real-Time Stream
-  void _listenToCourses() {
-    _db.collection('courses').snapshots().listen((snapshot) {
-      // Convert the cloud data into our Flutter Course objects
-      _courses = snapshot.docs
-          .map((doc) => Course.fromMap(doc.data(), doc.id))
-          .toList();
-      notifyListeners(); // Update the UI instantly
-    });
-  }
+  // The list updates itself after each change, because it listens to the cloud
 
-  // Create
-  Future<void> addCourse(Course course) async {
-    await _db.collection('courses').add(course.toMap());
-    // Note: We don't need to manually update the local list or call notifyListeners()
-    // because the _listenToCourses() stream will detect the change automatically!
-  }
+  Future<void> addCourse(Course course) => collection.add(course.toMap());
 
-  // Update
-  Future<void> updateCourse(Course updatedCourse) async {
-    await _db
-        .collection('courses')
-        .doc(updatedCourse.id)
-        .update(updatedCourse.toMap());
-  }
+  Future<void> updateCourse(Course course) =>
+      collection.doc(course.id).update(course.toMap());
 
-  // Delete
-  Future<void> deleteCourse(String id) async {
-    await _db.collection('courses').doc(id).delete();
-  }
+  Future<void> deleteCourse(String id) => collection.doc(id).delete();
 }

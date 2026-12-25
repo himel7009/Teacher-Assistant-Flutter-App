@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/course_provider.dart';
+import '../../utils/save_feedback.dart';
 import '../../widgets/add_course_sheet.dart';
 import '../../widgets/edit_course_sheet.dart';
 
@@ -74,11 +75,13 @@ class CourseScreen extends StatelessWidget {
                               color: Color(0xFF4A5A7B),
                             ),
                             const SizedBox(width: 8),
-                            Text(
-                              '${course.days.join(', ')} • ${course.startTime} - ${course.endTime}',
-                              style: const TextStyle(
-                                color: Color(0xFF4A5A7B),
-                                fontSize: 14,
+                            Expanded(
+                              child: Text(
+                                '${course.days.join(', ')} • ${course.startTime} - ${course.endTime}',
+                                style: const TextStyle(
+                                  color: Color(0xFF4A5A7B),
+                                  fontSize: 14,
+                                ),
                               ),
                             ),
                           ],
@@ -148,7 +151,10 @@ class CourseScreen extends StatelessWidget {
                                         ),
                                         TextButton(
                                           onPressed: () {
-                                            provider.deleteCourse(course.id);
+                                            reportFailure(
+                                              context,
+                                              provider.deleteCourse(course.id),
+                                            );
                                             Navigator.pop(dialogContext);
                                           },
                                           child: const Text(
